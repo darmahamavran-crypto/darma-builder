@@ -13,10 +13,25 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - run: unzip -o DARMA_Project.zip
-      - run: gradle -p darma assembleDebug --no-daemon
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -di > "$RUNNER_TEMP/darma.p12"
+            export KEYSTORE_FILE="$RUNNER_TEMP/darma.p12"
+            gradle -p darma assembleRelease --no-daemon
+            APK=darma/app/build/outputs/apk/release/app-release.apk
+          else
+            echo "::warning::Secrets are not set, building a debug APK"
+            gradle -p darma assembleDebug --no-daemon
+            APK=darma/app/build/outputs/apk/debug/app-debug.apk
+          fi
+          mkdir out && cp "$APK" out/DARMA-Builder.apk
       - uses: actions/upload-artifact@v4
         with:
           name: DARMA-APK
-          path: darma/app/build/outputs/apk/debug/app-debug.apk
+          path: out/DARMA-Builder.apk
